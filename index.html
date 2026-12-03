@@ -29,12 +29,11 @@
   p.note{font-size:13px; color:var(--ink-soft);}
   label{display:block; font-size:13px; letter-spacing:.06em; margin:18px 0 6px; font-weight:600;}
   label .req{color:var(--danger); font-size:11px; margin-left:4px;}
-  input[type=email],input[type=text],select,textarea{
+  input[type=email],input[type=text],select,textarea,input[type=file]{
     width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:4px;
     background:#fff; color:var(--ink); font:inherit; font-size:15px;}
-  textarea{line-height:1.9;}
-  textarea#body{min-height:340px;}
-  .count{font-size:12px; color:var(--ink-soft); text-align:right; margin-top:4px;}
+  .pdfmark{display:inline-block; font-size:11px; border:1px solid var(--accent); background:#EFE8D5;
+    color:var(--accent-dark); border-radius:3px; padding:0 7px; margin-right:8px; letter-spacing:.1em;}
   button{
     font:inherit; cursor:pointer; border-radius:4px; border:1px solid var(--accent);
     background:var(--accent); color:#FFFDF7; padding:10px 22px; letter-spacing:.08em;}
@@ -114,7 +113,7 @@
     <div id="formView">
       <div class="card">
         <h2 style="margin-top:0;">論文・制作ノートの投稿</h2>
-        <p class="note">原稿はPCで作成し、各欄に貼り付けてください。送信すると原稿がそのまま保管（ストック）され、QRコードが発行されます。</p>
+        <p class="note">原稿はPCで作成し、PDFファイルで送信してください。送信するとPDFがそのまま保管（ストック）され、QRコードが発行されます。来場者はアプリでこのPDFを開いて読みます。</p>
         <div class="warn"><strong>ご注意：</strong>一度送信した原稿は、<strong>修正・取り消しができません</strong>。誤りがあった場合は、修正した原稿を新しい投稿として再度送信してください。送信前に内容をよくご確認ください。</div>
         <form id="submitForm">
           <label for="kind">種別<span class="req">必須</span></label>
@@ -129,15 +128,9 @@
           <label for="authorName">著者名<span class="req">必須</span></label>
           <input type="text" id="authorName" required>
 
-          <label for="abstract">要旨</label>
-          <textarea id="abstract" rows="5"></textarea>
-
-          <label for="body">本文<span class="req">必須</span></label>
-          <textarea id="body" required></textarea>
-          <div class="count"><span id="bodyCount">0</span> 文字</div>
-
-          <label for="refs">引用文献</label>
-          <textarea id="refs" rows="5"></textarea>
+          <label for="pdfFile">PDFファイル<span class="req">必須</span></label>
+          <input type="file" id="pdfFile" accept="application/pdf" required>
+          <p class="note">PDFファイルのみ送信できます（上限50MB）。写真を含む場合も、容量はなるべく控えめにしてください。</p>
 
           <div class="msg" id="formMsg"></div>
           <div class="row-btns" style="justify-content:flex-start;">
@@ -328,27 +321,64 @@
     clearSession(); showLoggedOut();
   });
 
-  /* ---------- 投稿 ---------- */
-  $("body").addEventListener("input", function(){ $("bodyCount").textContent = $("body").value.length; });
+  /* ---------- 投稿（PDF） ---------- */
+  var BUCKET = "paper-files";
+  var MAX_PDF = 50 * 1024 * 1024; // 50MB
+
+  function newUuid(){
+    if(window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function(c){
+      var r = Math.random()*16 | 0, v = c === "x" ? r : (r & 0x3 | 0x8);
+      return v.toString(16);
+    });
+  }
 
   $("submitForm").addEventListener("submit", function(ev){
     ev.preventDefault();
-    var data = {
-      member_id: me.id,
-      member_email: me.email,
-      kind: $("kind").value,
-      title: $("title").value.trim(),
-      author_name: $("authorName").value.trim(),
-      abstract: $("abstract").value,
-      body: $("body").value,
-      refs: $("refs").value
-    };
-    if(!data.title || !data.author_name || !data.body){
-      showMsg($("formMsg"), "題名・著者名・本文は必須です。", false); return;
+    var kind = $("kind").value;
+    var title = $("title").value.trim();
+    var authorName = $("authorName").value.trim();
+    var file = $("pdfFile").files && $("pdfFile").files[0];
+    if(!title || !authorName){
+      showMsg($("formMsg"), "題名・著者名は必須です。", false); return;
+    }
+    if(!file){
+      showMsg($("formMsg"), "PDFファイルを選択してください。", false); return;
+    }
+    if(file.type !== "application/pdf" && !/\.pdf$/i.test(file.name || "")){
+      showMsg($("formMsg"), "PDFファイルのみ送信できます。PDFファイルを選択してください。", false); return;
+    }
+    if(file.size > MAX_PDF){
+      showMsg($("formMsg"), "ファイルが大きすぎます（上限50MB）。容量を小さくしてから送信してください。", false); return;
     }
     if(!window.confirm("送信すると、この原稿は修正・取り消しができなくなります。\nこの内容で送信してよろしいですか？")) return;
     $("submitBtn").disabled = true;
+    var pdfPath = newUuid() + ".pdf";
+    var data = {
+      member_id: me.id,
+      member_email: me.email,
+      kind: kind,
+      title: title,
+      author_name: authorName,
+      abstract: "",
+      body: "",
+      refs: "",
+      pdf_path: pdfPath
+    };
     ensureToken().then(function(){
+      // 1) PDFを Storage にアップロード
+      return fetch(SB_URL + "/storage/v1/object/" + BUCKET + "/" + encodeURIComponent(pdfPath), {
+        method: "POST",
+        headers: { "apikey": SB_KEY, "Authorization": "Bearer " + session.access_token,
+                   "Content-Type": "application/pdf", "x-upsert": "false" },
+        body: file
+      });
+    }).then(function(r){
+      if(r.ok) return null;
+      return r.json().then(function(j){ throw new Error((j && (j.message || j.error)) || ("アップロード HTTP " + r.status)); })
+        .catch(function(e){ if(e instanceof Error) throw e; throw new Error("アップロード HTTP " + r.status); });
+    }).then(function(){
+      // 2) paper_stock に行を登録
       return fetch(SB_URL + "/rest/v1/" + TABLE, {
         method: "POST",
         headers: Object.assign(restHeaders(), { "Prefer": "return=representation" }),
@@ -360,7 +390,7 @@
     }).then(function(rows){
       var paper = rows && rows[0];
       if(!paper || !paper.id) throw new Error("登録結果を取得できませんでした");
-      $("submitForm").reset(); $("bodyCount").textContent = "0";
+      $("submitForm").reset();
       showDone(paper, false);
     }).catch(function(e){
       showMsg($("formMsg"), "送信できませんでした：" + e.message + "（システム準備中の場合は、運営にお問い合わせください）", false);
@@ -373,7 +403,7 @@
     body.innerHTML = "<p class='note'>読み込んでいます…</p>";
     ensureToken().then(function(){
       return fetch(SB_URL + "/rest/v1/" + TABLE +
-        "?select=id,kind,title,author_name,created_at&member_id=eq." + encodeURIComponent(me.id) +
+        "?select=id,kind,title,author_name,created_at,pdf_path&member_id=eq." + encodeURIComponent(me.id) +
         "&order=created_at.desc", { headers: restHeaders() });
     }).then(function(r){
       if(r.ok) return r.json();
@@ -385,8 +415,13 @@
         var d = document.createElement("div"); d.className = "paper-item";
         var head = document.createElement("div");
         var k = document.createElement("span"); k.className = "kind"; k.textContent = p.kind || "";
+        head.appendChild(k);
+        if(p.pdf_path){
+          var pm = document.createElement("span"); pm.className = "pdfmark"; pm.textContent = "PDF";
+          head.appendChild(pm);
+        }
         var t = document.createElement("span"); t.className = "t"; t.textContent = p.title || "";
-        head.appendChild(k); head.appendChild(t);
+        head.appendChild(t);
         var meta = document.createElement("div"); meta.className = "meta";
         meta.textContent = (p.author_name || "") + " ／ " +
           new Date(p.created_at).toLocaleString("ja-JP") + " ／ ID: " + p.id;
