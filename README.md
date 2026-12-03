@@ -1,9 +1,9 @@
 # ポストフォトグラフィーリサーチセンター 会員サイト
 
-会員専用の論文・制作ノート投稿サイト（静的サイト / GitHub Pages）。
+会員専用の論文・研究ノート・レポート投稿サイト（静的サイト / GitHub Pages）。
 
 - ログイン：メールアドレス＋メールリンク（Supabase Auth、パスワードなし）
-- 投稿：種別（論文 / 制作ノート）・題名・著者名・PDFファイルを送信すると、PDFが Supabase Storage の公開バケット `paper-files` に、行が `paper_stock` テーブル（`pdf_path` 列にファイル名）に保管され、QRコード（`misato-paper:<id>`、idは行のID）が発行される。PDFの公開URLは `{SUPABASE_URL}/storage/v1/object/public/paper-files/<pdf_path>`
+- 投稿：種別（論文 / 研究ノート / レポート）・題名・著者名・PDFファイルを送信すると、PDFが Supabase Storage の公開バケット `paper-files` に、行が `paper_stock` テーブル（`pdf_path` 列にファイル名）に保管され、QRコード（`misato-paper:<id>`、idは行のID）が発行される。PDFの公開URLは `{SUPABASE_URL}/storage/v1/object/public/paper-files/<pdf_path>`
 - 自分の投稿：自分の原稿の一覧（QR再表示と、投稿者本人による削除が可能。編集は不可）
 
 ## 改竄防止について

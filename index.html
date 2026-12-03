@@ -116,7 +116,7 @@
         </form>
         <div class="msg" id="authMsg"></div>
         <p class="note">※ メールが届かない場合は、迷惑メールフォルダをご確認ください。<br>
-        ※ このサイトは会員の論文・制作ノートの投稿専用です。投稿した原稿は、あとから修正することはできません（削除は投稿者本人のみ可能です）。</p>
+        ※ このサイトは会員の論文・研究ノート・レポートの投稿専用です。投稿した原稿は、あとから修正することはできません（削除は投稿者本人のみ可能です）。</p>
       </div>
     </div>
   </section>
@@ -131,14 +131,15 @@
     <!-- 投稿フォーム -->
     <div id="formView">
       <div class="card">
-        <h2 style="margin-top:0;">論文・制作ノートの投稿</h2>
+        <h2 style="margin-top:0;">論文・研究ノート・レポートの投稿</h2>
         <p class="note">原稿はPCで作成し、PDFファイルで送信してください。送信するとPDFがそのまま保管（ストック）され、QRコードが発行されます。来場者はアプリでこのPDFを開いて読みます。</p>
         <div class="warn"><strong>ご注意：</strong>一度送信した原稿は、<strong>修正ができません</strong>。誤りがあった場合は、「自分の投稿」から削除し、修正した原稿を新しい投稿として再度送信してください。送信前に内容をよくご確認ください。</div>
         <form id="submitForm">
           <label for="kind">種別<span class="req">必須</span></label>
           <select id="kind" required>
             <option value="論文">論文</option>
-            <option value="制作ノート">制作ノート</option>
+            <option value="研究ノート">研究ノート</option>
+            <option value="レポート">レポート</option>
           </select>
 
           <label for="title">題名<span class="req">必須</span></label>
