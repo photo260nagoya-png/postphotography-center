@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ポストフォトグラフィーリサーチセンター 会員サイト</title>
+<style>
+  :root{
+    --paper:#F6F1E5; --card:#FFFDF7; --ink:#4C463C; --ink-soft:#7A7261;
+    --line:#D8CFBB; --accent:#8A7B52; --accent-dark:#6E6040; --danger:#A4442E;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; background:var(--paper); color:var(--ink);
+    font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic UI","Yu Gothic",Meiryo,sans-serif;
+    line-height:1.8; font-size:15px;
+  }
+  .wrap{max-width:860px; margin:0 auto; padding:32px 20px 80px;}
+  header.site{border-bottom:2px solid var(--ink); padding-bottom:14px; margin-bottom:28px;
+    display:flex; justify-content:space-between; align-items:flex-end; gap:16px; flex-wrap:wrap;}
+  header.site h1{font-size:21px; letter-spacing:.12em; margin:0; font-weight:700;}
+  header.site .sub{font-size:12px; letter-spacing:.28em; color:var(--ink-soft); margin-top:2px;}
+  .whoami{font-size:13px; color:var(--ink-soft); text-align:right;}
+  .whoami button{margin-left:8px;}
+  h2{font-size:17px; letter-spacing:.08em; border-left:4px solid var(--accent);
+    padding-left:10px; margin:30px 0 14px;}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:6px;
+    padding:24px 26px; margin-bottom:20px;}
+  p.note{font-size:13px; color:var(--ink-soft);}
+  label{display:block; font-size:13px; letter-spacing:.06em; margin:18px 0 6px; font-weight:600;}
+  label .req{color:var(--danger); font-size:11px; margin-left:4px;}
+  input[type=email],input[type=text],select,textarea{
+    width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:4px;
+    background:#fff; color:var(--ink); font:inherit; font-size:15px;}
+  textarea{line-height:1.9;}
+  textarea#body{min-height:340px;}
+  .count{font-size:12px; color:var(--ink-soft); text-align:right; margin-top:4px;}
+  button{
+    font:inherit; cursor:pointer; border-radius:4px; border:1px solid var(--accent);
+    background:var(--accent); color:#FFFDF7; padding:10px 22px; letter-spacing:.08em;}
+  button:hover{background:var(--accent-dark);}
+  button.ghost{background:transparent; color:var(--accent-dark);}
+  button.ghost:hover{background:#EFE8D5;}
+  button.small{padding:5px 14px; font-size:13px;}
+  .tabs{display:flex; gap:8px; margin-bottom:20px;}
+  .tabs button{background:transparent; color:var(--ink-soft); border:1px solid var(--line);}
+  .tabs button.on{background:var(--ink); border-color:var(--ink); color:var(--paper);}
+  .msg{border-radius:4px; padding:12px 16px; margin:14px 0; font-size:14px; display:none;}
+  .msg.err{display:block; background:#F7E4DC; border:1px solid #D9A48F; color:#7C3520;}
+  .msg.ok{display:block; background:#EBEFDD; border:1px solid #B9C29A; color:#4A5527;}
+  .paper-item{border-bottom:1px solid var(--line); padding:14px 0;}
+  .paper-item:last-child{border-bottom:none;}
+  .paper-item .t{font-weight:700;}
+  .paper-item .meta{font-size:12.5px; color:var(--ink-soft);}
+  .kind{display:inline-block; font-size:11px; border:1px solid var(--accent); color:var(--accent-dark);
+    border-radius:3px; padding:0 7px; margin-right:8px; letter-spacing:.1em;}
+  #doneCard{text-align:center;}
+  #doneCard canvas{background:#fff; padding:10px; border:1px solid var(--line);}
+  #doneCard .pid{font-family:ui-monospace,Menlo,Consolas,monospace; font-size:13px;
+    word-break:break-all; background:#F1EBDA; border-radius:4px; padding:8px 12px; margin:12px 0;}
+  .warn{border:1px solid #D9A48F; background:#FBF0E9; border-radius:4px;
+    padding:10px 14px; font-size:13px; color:#7C3520; text-align:left; margin:16px 0;}
+  .row-btns{display:flex; gap:10px; flex-wrap:wrap; margin-top:18px; justify-content:center;}
+  [hidden]{display:none !important;}
+  @media print{
+    body{background:#fff;}
+    .no-print{display:none !important;}
+    .wrap{padding:0;}
+    #doneCard{border:none;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="site">
+    <div>
+      <h1>ポストフォトグラフィーリサーチセンター</h1>
+      <div class="sub">POSTPHOTOGRAPHY RESEARCH CENTER — 会員サイト</div>
+    </div>
+    <div class="whoami" id="whoami" hidden>
+      <span id="whoamiEmail"></span>
+      <button class="ghost small" id="logoutBtn">ログアウト</button>
+    </div>
+  </header>
+
+  <!-- ログイン -->
+  <section id="authView">
+    <div class="card">
+      <h2 style="margin-top:0;">会員ログイン / 新規登録</h2>
+      <p>メールアドレスを入力してください。ログイン用のリンクをメールでお送りします（パスワードは不要です）。<br>
+      初めてご利用の方も、同じ手順でそのまま登録されます。</p>
+      <form id="loginForm">
+        <label for="email">メールアドレス</label>
+        <input type="email" id="email" required autocomplete="email" placeholder="you@example.jp">
+        <div class="row-btns" style="justify-content:flex-start;">
+          <button type="submit" id="loginSubmit">ログイン用メールを送る</button>
+        </div>
+      </form>
+      <div class="msg" id="authMsg"></div>
+      <p class="note">※ メールが届かない場合は、迷惑メールフォルダをご確認ください。<br>
+      ※ このサイトは会員の論文・制作ノートの投稿専用です。投稿した原稿は、あとから修正・削除することはできません（下記の注意をご覧ください）。</p>
+    </div>
+  </section>
+
+  <!-- ログイン後 -->
+  <section id="mainView" hidden>
+    <div class="tabs no-print">
+      <button id="tabForm" class="on">投稿する</button>
+      <button id="tabList">自分の投稿</button>
+    </div>
+
+    <!-- 投稿フォーム -->
+    <div id="formView">
+      <div class="card">
+        <h2 style="margin-top:0;">論文・制作ノートの投稿</h2>
+        <p class="note">原稿はPCで作成し、各欄に貼り付けてください。送信すると原稿がそのまま保管（ストック）され、QRコードが発行されます。</p>
+        <div class="warn"><strong>ご注意：</strong>一度送信した原稿は、<strong>修正・取り消しができません</strong>。誤りがあった場合は、修正した原稿を新しい投稿として再度送信してください。送信前に内容をよくご確認ください。</div>
+        <form id="submitForm">
+          <label for="kind">種別<span class="req">必須</span></label>
+          <select id="kind" required>
+            <option value="論文">論文</option>
+            <option value="制作ノート">制作ノート</option>
+          </select>
+
+          <label for="title">題名<span class="req">必須</span></label>
+          <input type="text" id="title" required>
+
+          <label for="authorName">著者名<span class="req">必須</span></label>
+          <input type="text" id="authorName" required>
+
+          <label for="abstract">要旨</label>
+          <textarea id="abstract" rows="5"></textarea>
+
+          <label for="body">本文<span class="req">必須</span></label>
+          <textarea id="body" required></textarea>
+          <div class="count"><span id="bodyCount">0</span> 文字</div>
+
+          <label for="refs">引用文献</label>
+          <textarea id="refs" rows="5"></textarea>
+
+          <div class="msg" id="formMsg"></div>
+          <div class="row-btns" style="justify-content:flex-start;">
+            <button type="submit" id="submitBtn">この内容で送信する（修正できません）</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- 完了 / QR表示 -->
+    <div id="doneView" hidden>
+      <div class="card" id="doneCard">
+        <h2 style="margin-top:0; border:none; padding:0;" id="doneHeading">登録が完了しました</h2>
+        <p class="note" id="doneSub">このQRコードを印刷し、会場のパネルに掲示してください。<br>来場者がアプリで読み込むと、この原稿が表示されます。</p>
+        <canvas id="qrCanvas" width="252" height="252"></canvas>
+        <div class="pid" id="doneId"></div>
+        <div id="doneMeta" style="font-size:14px;"></div>
+        <div class="warn">この原稿は保管済みで、修正・削除はできません。修正が必要な場合は、新しい投稿として再送信してください。</div>
+        <div class="row-btns no-print">
+          <button id="printBtn">この画面を印刷する</button>
+          <button class="ghost" id="againBtn">続けて投稿する</button>
+          <button class="ghost" id="toListBtn">自分の投稿を見る</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 自分の投稿 -->
+    <div id="listView" hidden>
+      <div class="card">
+        <h2 style="margin-top:0;">自分の投稿</h2>
+        <p class="note">これまでに保管された原稿の一覧です（閲覧のみ・修正はできません）。QRコードは再表示できます。</p>
+        <div class="msg" id="listMsg"></div>
+        <div id="listBody"><p class="note">読み込んでいます…</p></div>
+      </div>
+    </div>
+  </section>
+
+  <p class="note no-print" style="margin-top:40px;">ポストフォトグラフィーリサーチセンター 会員サイト ／ お問い合わせは運営まで。</p>
+</div>
+
+<script src="vendor/qrcode-generator.min.js"></script>
+<script>
+(function(){
+  "use strict";
+  var SB_URL = "https://qzxfighflkawgnhzbahk.supabase.co";
+  var SB_KEY = "sb_publishable_OF8biquEgfS4cuBkoNQndQ_lvYu_BuD";
+  var TABLE = "paper_stock";
+  var SITE_URL = "https://photo260nagoya-png.github.io/postphotography-center/";
+  var SKEY = "pprc.session.v1";
+
+  var $ = function(id){ return document.getElementById(id); };
+  var session = null;   // {access_token, refresh_token, expires_at}
+  var me = null;        // {id, email}
+
+  /* ---------- セッション管理 ---------- */
+  function saveSession(s){ session = s; try{ localStorage.setItem(SKEY, JSON.stringify(s)); }catch(e){} }
+  function loadSession(){ try{ var s = localStorage.getItem(SKEY); if(s) session = JSON.parse(s); }catch(e){} }
+  function clearSession(){ session = null; me = null; try{ localStorage.removeItem(SKEY); }catch(e){} }
+
+  function parseHashSession(){
+    if(!location.hash || location.hash.indexOf("access_token=") < 0) return false;
+    var p = new URLSearchParams(location.hash.slice(1));
+    var at = p.get("access_token"), rt = p.get("refresh_token"), ex = parseInt(p.get("expires_in") || "3600", 10);
+    if(!at) return false;
+    saveSession({ access_token: at, refresh_token: rt || "", expires_at: Date.now() + ex*1000 });
+    history.replaceState(null, "", location.pathname + location.search);
+    return true;
+  }
+
+  function refreshSession(){
+    if(!session || !session.refresh_token) return Promise.resolve(false);
+    return fetch(SB_URL + "/auth/v1/token?grant_type=refresh_token", {
+      method: "POST",
+      headers: { "apikey": SB_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ refresh_token: session.refresh_token })
+    }).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){
+      if(!j || !j.access_token) return false;
+      saveSession({ access_token: j.access_token, refresh_token: j.refresh_token || session.refresh_token,
+                    expires_at: Date.now() + (j.expires_in || 3600)*1000 });
+      return true;
+    }).catch(function(){ return false; });
+  }
+
+  function ensureToken(){
+    if(!session) return Promise.resolve(false);
+    if(session.expires_at && session.expires_at - Date.now() > 60*1000) return Promise.resolve(true);
+    return refreshSession();
+  }
+
+  function fetchUser(){
+    return fetch(SB_URL + "/auth/v1/user", {
+      headers: { "apikey": SB_KEY, "Authorization": "Bearer " + session.access_token }
+    }).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){
+      if(j && j.id){ me = { id: j.id, email: j.email || "" }; return true; }
+      return false;
+    }).catch(function(){ return false; });
+  }
+
+  function restHeaders(){
+    return { "apikey": SB_KEY, "Authorization": "Bearer " + session.access_token,
+             "Content-Type": "application/json" };
+  }
+
+  /* ---------- 画面制御 ---------- */
+  function showMsg(el, text, ok){
+    el.textContent = text;
+    el.className = "msg " + (ok ? "ok" : "err");
+  }
+  function showLoggedIn(){
+    $("authView").hidden = true;
+    $("mainView").hidden = false;
+    $("whoami").hidden = false;
+    $("whoamiEmail").textContent = me ? me.email : "";
+    showTab("form");
+  }
+  function showLoggedOut(){
+    $("authView").hidden = false;
+    $("mainView").hidden = true;
+    $("whoami").hidden = true;
+  }
+  function showTab(which){
+    $("tabForm").classList.toggle("on", which === "form");
+    $("tabList").classList.toggle("on", which === "list");
+    $("formView").hidden = which !== "form";
+    $("listView").hidden = which !== "list";
+    $("doneView").hidden = true;
+    if(which === "list") loadList();
+  }
+
+  /* ---------- QR ---------- */
+  function drawQR(payload){
+    var cv = $("qrCanvas"), ctx = cv.getContext("2d");
+    var qr = qrcode(0, "M");
+    qr.addData(payload, "Byte");
+    qr.make();
+    var n = qr.getModuleCount(), size = 252, cell = Math.floor(size / (n + 2)), off = Math.floor((size - cell*n)/2);
+    ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, size, size);
+    ctx.fillStyle = "#000000";
+    for(var r = 0; r < n; r++) for(var c = 0; c < n; c++)
+      if(qr.isDark(r, c)) ctx.fillRect(off + c*cell, off + r*cell, cell, cell);
+  }
+  function showDone(paper, isRedisplay){
+    $("doneHeading").textContent = isRedisplay ? "QRコード（再表示）" : "登録が完了しました";
+    $("doneSub").style.display = isRedisplay ? "none" : "";
+    drawQR("misato-paper:" + paper.id);
+    $("doneId").textContent = "misato-paper:" + paper.id;
+    $("doneMeta").innerHTML = "";
+    var t = document.createElement("div");
+    t.innerHTML = "<strong></strong>";
+    t.querySelector("strong").textContent = paper.title || "";
+    var m = document.createElement("div");
+    m.className = "meta"; m.style.color = "var(--ink-soft)"; m.style.fontSize = "13px";
+    m.textContent = (paper.kind || "") + " ／ " + (paper.author_name || "") +
+      (paper.created_at ? " ／ " + new Date(paper.created_at).toLocaleString("ja-JP") : "");
+    $("doneMeta").appendChild(t); $("doneMeta").appendChild(m);
+    $("formView").hidden = true; $("listView").hidden = true; $("doneView").hidden = false;
+    window.scrollTo(0, 0);
+  }
+
+  /* ---------- ログイン ---------- */
+  $("loginForm").addEventListener("submit", function(ev){
+    ev.preventDefault();
+    var email = $("email").value.trim();
+    if(!email) return;
+    $("loginSubmit").disabled = true;
+    fetch(SB_URL + "/auth/v1/otp?redirect_to=" + encodeURIComponent(SITE_URL), {
+      method: "POST",
+      headers: { "apikey": SB_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ email: email })
+    }).then(function(r){
+      if(r.ok){
+        showMsg($("authMsg"), "ログイン用メールを送信しました。メール内のリンクを開くとログインできます。このページは閉じてかまいません。", true);
+      } else {
+        return r.json().then(function(j){
+          showMsg($("authMsg"), "送信できませんでした：" + ((j && (j.msg || j.message)) || "エラー"), false);
+        });
+      }
+    }).catch(function(){
+      showMsg($("authMsg"), "通信エラーが発生しました。時間をおいてお試しください。", false);
+    }).finally(function(){ $("loginSubmit").disabled = false; });
+  });
+
+  $("logoutBtn").addEventListener("click", function(){
+    if(session){
+      fetch(SB_URL + "/auth/v1/logout", { method: "POST",
+        headers: { "apikey": SB_KEY, "Authorization": "Bearer " + session.access_token } }).catch(function(){});
+    }
+    clearSession(); showLoggedOut();
+  });
+
+  /* ---------- 投稿 ---------- */
+  $("body").addEventListener("input", function(){ $("bodyCount").textContent = $("body").value.length; });
+
+  $("submitForm").addEventListener("submit", function(ev){
+    ev.preventDefault();
+    var data = {
+      member_id: me.id,
+      member_email: me.email,
+      kind: $("kind").value,
+      title: $("title").value.trim(),
+      author_name: $("authorName").value.trim(),
+      abstract: $("abstract").value,
+      body: $("body").value,
+      refs: $("refs").value
+    };
+    if(!data.title || !data.author_name || !data.body){
+      showMsg($("formMsg"), "題名・著者名・本文は必須です。", false); return;
+    }
+    if(!window.confirm("送信すると、この原稿は修正・取り消しができなくなります。\nこの内容で送信してよろしいですか？")) return;
+    $("submitBtn").disabled = true;
+    ensureToken().then(function(){
+      return fetch(SB_URL + "/rest/v1/" + TABLE, {
+        method: "POST",
+        headers: Object.assign(restHeaders(), { "Prefer": "return=representation" }),
+        body: JSON.stringify(data)
+      });
+    }).then(function(r){
+      if(r.ok) return r.json();
+      return r.json().then(function(j){ throw new Error((j && (j.message || j.hint)) || ("HTTP " + r.status)); });
+    }).then(function(rows){
+      var paper = rows && rows[0];
+      if(!paper || !paper.id) throw new Error("登録結果を取得できませんでした");
+      $("submitForm").reset(); $("bodyCount").textContent = "0";
+      showDone(paper, false);
+    }).catch(function(e){
+      showMsg($("formMsg"), "送信できませんでした：" + e.message + "（システム準備中の場合は、運営にお問い合わせください）", false);
+    }).finally(function(){ $("submitBtn").disabled = false; });
+  });
+
+  /* ---------- 自分の投稿 ---------- */
+  function loadList(){
+    var body = $("listBody");
+    body.innerHTML = "<p class='note'>読み込んでいます…</p>";
+    ensureToken().then(function(){
+      return fetch(SB_URL + "/rest/v1/" + TABLE +
+        "?select=id,kind,title,author_name,created_at&member_id=eq." + encodeURIComponent(me.id) +
+        "&order=created_at.desc", { headers: restHeaders() });
+    }).then(function(r){
+      if(r.ok) return r.json();
+      return r.json().then(function(j){ throw new Error((j && j.message) || ("HTTP " + r.status)); });
+    }).then(function(rows){
+      if(!rows.length){ body.innerHTML = "<p class='note'>まだ投稿がありません。</p>"; return; }
+      body.innerHTML = "";
+      rows.forEach(function(p){
+        var d = document.createElement("div"); d.className = "paper-item";
+        var head = document.createElement("div");
+        var k = document.createElement("span"); k.className = "kind"; k.textContent = p.kind || "";
+        var t = document.createElement("span"); t.className = "t"; t.textContent = p.title || "";
+        head.appendChild(k); head.appendChild(t);
+        var meta = document.createElement("div"); meta.className = "meta";
+        meta.textContent = (p.author_name || "") + " ／ " +
+          new Date(p.created_at).toLocaleString("ja-JP") + " ／ ID: " + p.id;
+        var btn = document.createElement("button");
+        btn.className = "ghost small"; btn.textContent = "QRコードを表示";
+        btn.addEventListener("click", function(){ showDone(p, true); });
+        d.appendChild(head); d.appendChild(meta);
+        var bb = document.createElement("div"); bb.style.marginTop = "6px"; bb.appendChild(btn);
+        d.appendChild(bb);
+        body.appendChild(d);
+      });
+    }).catch(function(e){
+      body.innerHTML = "";
+      showMsg($("listMsg"), "一覧を取得できませんでした：" + e.message, false);
+    });
+  }
+
+  /* ---------- タブ・完了画面ボタン ---------- */
+  $("tabForm").addEventListener("click", function(){ showTab("form"); });
+  $("tabList").addEventListener("click", function(){ showTab("list"); });
+  $("printBtn").addEventListener("click", function(){ window.print(); });
+  $("againBtn").addEventListener("click", function(){ showTab("form"); });
+  $("toListBtn").addEventListener("click", function(){ showTab("list"); });
+
+  /* ---------- 起動 ---------- */
+  parseHashSession();
+  loadSession();
+  if(session){
+    ensureToken().then(fetchUser).then(function(ok){
+      if(ok) showLoggedIn(); else { clearSession(); showLoggedOut(); }
+    });
+  } else {
+    showLoggedOut();
+  }
+})();
+</script>
+</body>
+</html>
