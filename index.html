@@ -89,19 +89,35 @@
   <!-- ログイン -->
   <section id="authView">
     <div class="card">
-      <h2 style="margin-top:0;">会員ログイン / 新規登録</h2>
-      <p>メールアドレスを入力してください。ログイン用のリンクをメールでお送りします（パスワードは不要です）。<br>
-      初めてご利用の方も、同じ手順でそのまま登録されます。</p>
-      <form id="loginForm">
-        <label for="email">メールアドレス</label>
-        <input type="email" id="email" required autocomplete="email" placeholder="you@example.jp">
-        <div class="row-btns" style="justify-content:flex-start;">
-          <button type="submit" id="loginSubmit">ログイン用メールを送る</button>
+      <!-- 入口の選択 -->
+      <div id="authChoice">
+        <h2 style="margin-top:0;">会員サイト</h2>
+        <p>登録済みの方は「ログイン」、初めてご利用の方は「新規登録」からお進みください。</p>
+        <div style="margin:20px 0 6px;">
+          <button id="goLogin" style="width:100%; padding:14px 22px; font-size:16px;">ログイン</button>
+          <p class="note" style="margin:6px 0 0;">登録済みの方はこちら</p>
         </div>
-      </form>
-      <div class="msg" id="authMsg"></div>
-      <p class="note">※ メールが届かない場合は、迷惑メールフォルダをご確認ください。<br>
-      ※ このサイトは会員の論文・制作ノートの投稿専用です。投稿した原稿は、あとから修正することはできません（削除は投稿者本人のみ可能です）。</p>
+        <div style="margin:18px 0 2px;">
+          <button id="goRegister" class="ghost" style="width:100%; padding:14px 22px; font-size:16px;">新規登録</button>
+          <p class="note" style="margin:6px 0 0;">初めての方はこちら</p>
+        </div>
+      </div>
+      <!-- メールアドレス入力 -->
+      <div id="authFormWrap" hidden>
+        <h2 style="margin-top:0;" id="authFormHeading">ログイン</h2>
+        <p id="authFormNote">登録済みのメールアドレスを入力してください。ログイン用のリンクをメールでお送りします（パスワードは不要です）。</p>
+        <form id="loginForm">
+          <label for="email">メールアドレス</label>
+          <input type="email" id="email" required autocomplete="email" placeholder="you@example.jp">
+          <div class="row-btns" style="justify-content:flex-start;">
+            <button type="submit" id="loginSubmit">ログイン用メールを送る</button>
+            <button type="button" class="ghost" id="authBack">戻る</button>
+          </div>
+        </form>
+        <div class="msg" id="authMsg"></div>
+        <p class="note">※ メールが届かない場合は、迷惑メールフォルダをご確認ください。<br>
+        ※ このサイトは会員の論文・制作ノートの投稿専用です。投稿した原稿は、あとから修正することはできません（削除は投稿者本人のみ可能です）。</p>
+      </div>
     </div>
   </section>
 
@@ -253,6 +269,28 @@
     $("authView").hidden = false;
     $("mainView").hidden = true;
     $("whoami").hidden = true;
+    showAuthChoice();
+  }
+  /* ログイン / 新規登録 の入口切替（認証の仕組みは同じメールリンク方式） */
+  var authMode = "login";
+  function showAuthChoice(){
+    $("authChoice").hidden = false;
+    $("authFormWrap").hidden = true;
+  }
+  function showAuthForm(mode){
+    authMode = mode;
+    $("authChoice").hidden = true;
+    $("authFormWrap").hidden = false;
+    if(mode === "register"){
+      $("authFormHeading").textContent = "新規登録";
+      $("authFormNote").textContent = "メールアドレスを入力してください。登録用のリンクをメールでお送りします（パスワードは不要です）。リンクを開くと、登録とログインが完了します。";
+      $("loginSubmit").textContent = "登録用メールを送る";
+    } else {
+      $("authFormHeading").textContent = "ログイン";
+      $("authFormNote").textContent = "登録済みのメールアドレスを入力してください。ログイン用のリンクをメールでお送りします（パスワードは不要です）。";
+      $("loginSubmit").textContent = "ログイン用メールを送る";
+    }
+    $("email").focus();
   }
   function showTab(which){
     $("tabForm").classList.toggle("on", which === "form");
@@ -294,6 +332,10 @@
   }
 
   /* ---------- ログイン ---------- */
+  $("goLogin").addEventListener("click", function(){ showAuthForm("login"); });
+  $("goRegister").addEventListener("click", function(){ showAuthForm("register"); });
+  $("authBack").addEventListener("click", function(){ showAuthChoice(); });
+
   $("loginForm").addEventListener("submit", function(ev){
     ev.preventDefault();
     var email = $("email").value.trim();
@@ -305,7 +347,11 @@
       body: JSON.stringify({ email: email })
     }).then(function(r){
       if(r.ok){
-        showMsg($("authMsg"), "ログイン用メールを送信しました。メール内のリンクを開くとログインできます。このページは閉じてかまいません。", true);
+        if(authMode === "register"){
+          showMsg($("authMsg"), "登録用メールを送信しました。メール内のリンクを開くと登録とログインが完了します。このページは閉じてかまいません。", true);
+        } else {
+          showMsg($("authMsg"), "ログイン用メールを送信しました。メール内のリンクを開くとログインできます。このページは閉じてかまいません。", true);
+        }
       } else {
         return r.json().then(function(j){
           showMsg($("authMsg"), "送信できませんでした：" + ((j && (j.msg || j.message)) || "エラー"), false);
