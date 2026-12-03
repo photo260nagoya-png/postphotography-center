@@ -40,6 +40,9 @@
   button:hover{background:var(--accent-dark);}
   button.ghost{background:transparent; color:var(--accent-dark);}
   button.ghost:hover{background:#EFE8D5;}
+  button.danger{background:transparent; color:var(--danger); border-color:#D9A48F;}
+  button.danger:hover{background:#F7E4DC;}
+  button:disabled{opacity:.55; cursor:default;}
   button.small{padding:5px 14px; font-size:13px;}
   .tabs{display:flex; gap:8px; margin-bottom:20px;}
   .tabs button{background:transparent; color:var(--ink-soft); border:1px solid var(--line);}
@@ -98,7 +101,7 @@
       </form>
       <div class="msg" id="authMsg"></div>
       <p class="note">※ メールが届かない場合は、迷惑メールフォルダをご確認ください。<br>
-      ※ このサイトは会員の論文・制作ノートの投稿専用です。投稿した原稿は、あとから修正・削除することはできません（下記の注意をご覧ください）。</p>
+      ※ このサイトは会員の論文・制作ノートの投稿専用です。投稿した原稿は、あとから修正することはできません（削除は投稿者本人のみ可能です）。</p>
     </div>
   </section>
 
@@ -114,7 +117,7 @@
       <div class="card">
         <h2 style="margin-top:0;">論文・制作ノートの投稿</h2>
         <p class="note">原稿はPCで作成し、PDFファイルで送信してください。送信するとPDFがそのまま保管（ストック）され、QRコードが発行されます。来場者はアプリでこのPDFを開いて読みます。</p>
-        <div class="warn"><strong>ご注意：</strong>一度送信した原稿は、<strong>修正・取り消しができません</strong>。誤りがあった場合は、修正した原稿を新しい投稿として再度送信してください。送信前に内容をよくご確認ください。</div>
+        <div class="warn"><strong>ご注意：</strong>一度送信した原稿は、<strong>修正ができません</strong>。誤りがあった場合は、「自分の投稿」から削除し、修正した原稿を新しい投稿として再度送信してください。送信前に内容をよくご確認ください。</div>
         <form id="submitForm">
           <label for="kind">種別<span class="req">必須</span></label>
           <select id="kind" required>
@@ -148,7 +151,7 @@
         <canvas id="qrCanvas" width="252" height="252"></canvas>
         <div class="pid" id="doneId"></div>
         <div id="doneMeta" style="font-size:14px;"></div>
-        <div class="warn">この原稿は保管済みで、修正・削除はできません。修正が必要な場合は、新しい投稿として再送信してください。</div>
+        <div class="warn">この原稿は保管済みで、修正はできません。修正が必要な場合は、「自分の投稿」から削除し、新しい投稿として再送信してください。</div>
         <div class="row-btns no-print">
           <button id="printBtn">この画面を印刷する</button>
           <button class="ghost" id="againBtn">続けて投稿する</button>
@@ -161,7 +164,7 @@
     <div id="listView" hidden>
       <div class="card">
         <h2 style="margin-top:0;">自分の投稿</h2>
-        <p class="note">これまでに保管された原稿の一覧です（閲覧のみ・修正はできません）。QRコードは再表示できます。</p>
+        <p class="note">これまでに保管された原稿の一覧です。修正はできませんが、削除は投稿者本人のみ可能です。QRコードは再表示できます。</p>
         <div class="msg" id="listMsg"></div>
         <div id="listBody"><p class="note">読み込んでいます…</p></div>
       </div>
@@ -351,7 +354,7 @@
     if(file.size > MAX_PDF){
       showMsg($("formMsg"), "ファイルが大きすぎます（上限50MB）。容量を小さくしてから送信してください。", false); return;
     }
-    if(!window.confirm("送信すると、この原稿は修正・取り消しができなくなります。\nこの内容で送信してよろしいですか？")) return;
+    if(!window.confirm("送信すると、この原稿は修正できなくなります（削除は投稿者本人のみ可能です）。\nこの内容で送信してよろしいですか？")) return;
     $("submitBtn").disabled = true;
     var pdfPath = newUuid() + ".pdf";
     var data = {
@@ -397,6 +400,48 @@
     }).finally(function(){ $("submitBtn").disabled = false; });
   });
 
+  /* ---------- 投稿の削除（投稿者本人のみ） ---------- */
+  function deletePaper(p, btn){
+    var title = p.title || "(無題)";
+    var message = "「" + title + "」を削除します。\n\n" +
+      "・この原稿とPDFファイルが削除されます\n" +
+      "・印刷済みのQRコードを読み込んでも、この原稿は表示されなくなります\n" +
+      "・この操作は取り消せません\n\n" +
+      "本当に削除しますか？";
+    if(!window.confirm(message)) return;
+    btn.disabled = true;
+    ensureToken().then(function(){
+      if(!p.pdf_path) return null;   // テキスト原稿は Storage 削除なし
+      return fetch(SB_URL + "/storage/v1/object/" + BUCKET + "/" + encodeURIComponent(p.pdf_path), {
+        method: "DELETE",
+        headers: { "apikey": SB_KEY, "Authorization": "Bearer " + session.access_token }
+      }).then(function(r){
+        if(r.ok) return null;
+        return r.json().then(function(j){ throw new Error((j && (j.message || j.error)) || ("PDFの削除 HTTP " + r.status)); })
+          .catch(function(e){ if(e instanceof Error) throw e; throw new Error("PDFの削除 HTTP " + r.status); });
+      });
+    }).then(function(){
+      return fetch(SB_URL + "/rest/v1/" + TABLE + "?id=eq." + encodeURIComponent(p.id), {
+        method: "DELETE",
+        headers: Object.assign(restHeaders(), { "Prefer": "return=representation" })
+      });
+    }).then(function(r){
+      if(r.ok) return r.json();
+      return r.json().then(function(j){ throw new Error((j && (j.message || j.hint)) || ("HTTP " + r.status)); });
+    }).then(function(rows){
+      if(!rows || !rows.length){
+        showMsg($("listMsg"), "削除できませんでした：対象の投稿が見つかりませんでした（すでに削除されている可能性があります）。", false);
+        loadList();
+        return;
+      }
+      loadList();
+      showMsg($("listMsg"), "「" + title + "」を削除しました。", true);
+    }).catch(function(e){
+      showMsg($("listMsg"), "削除できませんでした：" + e.message, false);
+      btn.disabled = false;
+    });
+  }
+
   /* ---------- 自分の投稿 ---------- */
   function loadList(){
     var body = $("listBody");
@@ -428,8 +473,13 @@
         var btn = document.createElement("button");
         btn.className = "ghost small"; btn.textContent = "QRコードを表示";
         btn.addEventListener("click", function(){ showDone(p, true); });
+        var del = document.createElement("button");
+        del.className = "danger small"; del.textContent = "削除";
+        del.style.marginLeft = "8px";
+        del.addEventListener("click", function(){ deletePaper(p, del); });
         d.appendChild(head); d.appendChild(meta);
-        var bb = document.createElement("div"); bb.style.marginTop = "6px"; bb.appendChild(btn);
+        var bb = document.createElement("div"); bb.style.marginTop = "6px";
+        bb.appendChild(btn); bb.appendChild(del);
         d.appendChild(bb);
         body.appendChild(d);
       });
